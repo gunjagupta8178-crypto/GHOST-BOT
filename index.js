@@ -34,7 +34,7 @@ client.on('messageCreate', async message => {
 client.on('interactionCreate', async interaction => {
   if (interaction.isChatInputCommand() && interaction.commandName === 'ticket') {
     const embed = new EmbedBuilder()
-      .setTitle('⚡ POWERMC | SUPPORT CENTER')
+      .setTitle('⚡ SERVER | SUPPORT CENTER')
       .setDescription('**🛠️ PLAYER SUPPORT**\n\nHaving an issue or need help? Open a ticket and tell our team what\'s going on. We\'re here to help!\n\n**💎 RANK PURCHASE**\n\nWant to purchase a rank? Open a ticket to discuss available ranks, durations, and payment.\n\n**🎥 MEDIA APPLICATION**\n\nWant to apply for Media? Open a ticket to apply.\n\n**🛡️ STAFF APPLICATION**\n\nWant to join Staff Team? Open a ticket to apply.')
       .setColor(0x2b2d31);
 
