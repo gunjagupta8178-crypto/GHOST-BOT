@@ -98,4 +98,25 @@ client.on('interactionCreate', async interaction => {
     await interaction.update({ content: 'Ok, ticket khula rahega. ✅', components: [] });
   }
 });
+// ================= WELCOME - GHOSTMC =================
+const WELCOME_CHANNEL_ID = "1561277119542067290";
+const RULES_CHANNEL_ID = "1561277178031898654";
+const GENERAL_CHANNEL_ID = "1561279186633621604";
+
+client.on('guildMemberAdd', async member => {
+  try {
+    const channel = await member.guild.channels.fetch(WELCOME_CHANNEL_ID).catch(() => null);
+    if (!channel) return;
+
+    const embed = new EmbedBuilder()
+      .setTitle('🔴 Welcome to GHOSTMC')
+      .setDescription(`≪━━━◇◆◇━━━≫\n\n**Hello ${member}**\n**Welcome To The Server..!!**\n\n≪━━━◇◆◇━━━≫\n\n> **Read rules in <#${RULES_CHANNEL_ID}>**\n> **Join chat in <#${GENERAL_CHANNEL_ID}>**\n\n≪━━━◇◆◇━━━≫\n\n**❤️ User Info ❤️**\n> **Join Members ${member.guild.memberCount}**\n> **Username - ${member.user.username}**\n\n≪━━━◇◆◇━━━≫`)
+      .setColor(0x2b2d31)
+      .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
+      .setFooter({ text: 'GHOSTMC' })
+      .setTimestamp();
+
+    await channel.send({ content: `${member}`, embeds: [embed] });
+  } catch(e) { console.log('Welcome Error:', e.message); }
+});
 client.login(process.env.TOKEN);
