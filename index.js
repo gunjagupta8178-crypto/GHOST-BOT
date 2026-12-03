@@ -135,4 +135,82 @@ client.on('messageCreate', async message => {
     await message.channel.send({ content: `${message.author}`, embeds: [embed] });
   }
 });
+// ================= SAY + AUTORESPONDER =================
+let autoresponders = {};
+try { if (fs.existsSync('./autoresponders.json')) autoresponders = JSON.parse(fs.readFileSync('./autoresponders.json', 'utf8')); } catch(e) {}
+function saveAuto() { fs.writeFileSync('./autoresponders.json', JSON.stringify(autoresponders)); }
+
+// CMD register karna - Ticket + Say + Autoresponder sab
+client.once('ready', async () => {
+  const allCommands = [
+    { name: 'ticket', description: 'Ticket system', options: [
+      { name: 'setup', description: 'Is channel me ticket panel lagao', type: 1 },
+      { name: 'role', description: 'Kaunsa role ticket dekh payega?', type: 1, options: [{ name: 'role', description: 'Staff role select karo', type: 8, required: true }] }
+    ]},
+    { name: 'say', description: 'Bot se kuch bhi bulwao', options: [{ name: 'message', description: 'Kya bulwana hai?', type: 3, required: true }] },
+    { name: 'autoresponder', description: 'Auto reply set karo', options: [
+      { name: 'add', description: 'Naya autoresponder banao', type: 1, options: [
+        { name: 'trigger', description: 'Koi kya likhega? Ex: ip', type: 3, required: true },
+        { name: 'reply', description: 'Bot kya jawab dega? Ex: play.xyz.xyz', type: 3, required: true }
+      ]},
+      { name: 'list', description: 'Saare autoresponder dekho', type: 1 },
+      { name: 'remove', description: 'Koi autoresponder hatao', type: 1, options: [{ name: 'trigger', description: 'Kaunsa trigger hatana hai?', type: 3, required: true }] }
+    ]}
+  ];
+  for (const guild of client.guilds.cache.values()) { await guild.commands.set(allCommands).catch(()=>{}); }
+});
+
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  // --- /say ---
+  if (interaction.commandName === 'say') {
+    const msg = interaction.options.getString('message');
+    await interaction.reply({ content: 'Bhej diya! ✅', ephemeral: true });
+    await interaction.channel.send(msg);
+  }
+
+  // --- /autoresponder ---
+  if (interaction.commandName === 'autoresponder') {
+    const sub = interaction.options.getSubcommand();
+    const gid = interaction.guild.id;
+    if (!autoresponders[gid]) autoresponders[gid] = {};
+
+    if (sub === 'add') {
+      const trigger = interaction.options.getString('trigger').toLowerCase();
+      const reply = interaction.options.getString('reply');
+      autoresponders[gid][trigger] = reply;
+      saveAuto();
+      return interaction.reply({ content: `✅ Ho gaya!\n**Jab koi likhega:** \`${trigger}\`\n**Bot bolega:** \`${reply}\``, ephemeral: true });
+    }
+    if (sub === 'list') {
+      const list = Object.entries(autoresponders[gid]);
+      if (list.length === 0) return interaction.reply({ content: 'Abhi koi autoresponder nahi hai. `/autoresponder add` se banao.', ephemeral: true });
+      const text = list.map(([t, r]) => `**${t}** -> ${r}`).join('\n');
+      return interaction.reply({ content: `📋 **Autoresponders:**\n${text}`, ephemeral: true });
+    }
+    if (sub === 'remove') {
+      const trigger = interaction.options.getString('trigger').toLowerCase();
+      if (!autoresponders[gid][trigger]) return interaction.reply({ content: 'Ye trigger mila hi nahi!', ephemeral: true });
+      delete autoresponders[gid][trigger];
+      saveAuto();
+      return interaction.reply({ content: `🗑️ \`${trigger}\` hata diya!`, ephemeral: true });
+    }
+  }
+});
+
+// --- Jab koi trigger likhega to bot reply karega ---
+client.on('messageCreate', async message => {
+  if (message.author.bot) return;
+  if (message.content.startsWith('!testwelcome')) return;
+  const gid = message.guild?.id;
+  if (!gid || !autoresponders[gid]) return;
+  const content = message.content.toLowerCase();
+  for (const [trigger, reply] of Object.entries(autoresponders[gid])) {
+    if (content.includes(trigger)) {
+      await message.reply(reply);
+      break;
+    }
+  }
+});
 client.login(process.env.TOKEN);
