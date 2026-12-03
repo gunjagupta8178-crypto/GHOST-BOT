@@ -119,4 +119,20 @@ client.on('guildMemberAdd', async member => {
     await channel.send({ content: `${member}`, embeds: [embed] });
   } catch(e) { console.log('Welcome Error:', e.message); }
 });
+// ================= TEST WELCOME =================
+client.on('messageCreate', async message => {
+  if (message.content === '!testwelcome') {
+    if (message.author.bot) return;
+
+    const embed = new EmbedBuilder()
+      .setTitle('🔴 Welcome to GHOSTMC')
+      .setDescription(`≪━━━◇◆◇━━━≫\n\n**Hello ${message.author}**\n**Welcome To The Server..!!**\n\n≪━━━◇◆◇━━━≫\n\n> **Read rules in <#1561277178031898654>**\n> **Join chat in <#1561279186633621604>**\n\n≪━━━◇◆◇━━━≫\n\n**❤️ User Info ❤️**\n> **Join Members ${message.guild.memberCount}**\n> **Username - ${message.author.username}**\n\n≪━━━◇◆◇━━━≫`)
+      .setColor(0x2b2d31)
+      .setThumbnail(message.author.displayAvatarURL({ dynamic: true, size: 256 }))
+      .setFooter({ text: 'GHOSTMC' })
+      .setTimestamp();
+
+    await message.channel.send({ content: `${message.author}`, embeds: [embed] });
+  }
+});
 client.login(process.env.TOKEN);
