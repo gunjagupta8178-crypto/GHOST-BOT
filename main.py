@@ -179,7 +179,7 @@ async def on_message(message):
             break
 
 # ---------------- GHOSTMC TICKET SYSTEM PRO ----------------
-IMAGE_URL = "https://cdn.discordapp.com/attachments/1561277119542067290/1584560707008209017/rn_image_picker_lib_temp_153a44a1-fd9e-4353-b1a6-5b5e60da64ef.jpg"
+IMAGE_URL = ""
 
 # --- Claim / Delete Buttons ---
 class TicketButtons(discord.ui.View):
