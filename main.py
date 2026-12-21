@@ -278,7 +278,7 @@ class TicketSelect(discord.ui.Select):
             await channel.send(f"{staff_role.mention} New ticket opened!")
 
         # DM to creator
-        try:
+        try:i
             await interaction.user.send(embed=discord.Embed(
                 title="🎫 Ticket Created - GHOSTMC",
                 description=f"Your ticket **{channel.name}** has been created successfully!\nCategory: **{self.values[0]}**\n\nClick here to open: {channel.mention}",
@@ -292,9 +292,10 @@ class TicketView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
         self.add_item(TicketSelect())
-
 @bot.tree.command(name="ticket", description="Send ticket panel")
-@commands.has_permissions(administrator=True)
+async def ticket(interaction: discord.Interaction, channel: discord.TextChannel):
+    if not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message("Only Admin can use this!", ephemeral=True)
 async def ticket(interaction: discord.Interaction, channel: discord.TextChannel):
     embed = discord.Embed(
         title="🎫 GHOSTMC | TICKET SYSTEM",
