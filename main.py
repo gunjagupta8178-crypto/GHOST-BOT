@@ -296,7 +296,6 @@ class TicketView(discord.ui.View):
 async def ticket(interaction: discord.Interaction, channel: discord.TextChannel):
     if not interaction.user.guild_permissions.administrator:
         return await interaction.response.send_message("Only Admin can use this!", ephemeral=True)
-async def ticket(interaction: discord.Interaction, channel: discord.TextChannel):
     embed = discord.Embed(
         title="🎫 GHOSTMC | TICKET SYSTEM",
         description="**Select a category below to open a private ticket.**\n\n"
