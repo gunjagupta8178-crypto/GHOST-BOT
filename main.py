@@ -278,7 +278,7 @@ class TicketSelect(discord.ui.Select):
             await channel.send(f"{staff_role.mention} New ticket opened!")
 
         # DM to creator
-        try:i
+        try:
             await interaction.user.send(embed=discord.Embed(
                 title="🎫 Ticket Created - GHOSTMC",
                 description=f"Your ticket **{channel.name}** has been created successfully!\nCategory: **{self.values[0]}**\n\nClick here to open: {channel.mention}",
