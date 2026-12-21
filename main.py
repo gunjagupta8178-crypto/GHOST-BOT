@@ -178,4 +178,139 @@ async def on_message(message):
             await message.channel.send(rep)
             break
 
+# ---------------- GHOSTMC TICKET SYSTEM PRO ----------------
+IMAGE_URL = https://cdn.discordapp.com/attachments/1561277119542067290/1584560707008209017/rn_image_picker_lib_temp_153a44a1-fd9e-4353-b1a6-5b5e60da64ef.jpg?ex=6b2a78a8&is=6b292728&hm=3321d3fe4d7a590e846fddfcc137e1ee8a0d9a471bf6044fd0f59cb65448a61f&
+
+# --- Claim / Delete Buttons ---
+class TicketButtons(discord.ui.View):
+    def __init__(self, owner_id):
+        super().__init__(timeout=None)
+        self.owner_id = owner_id
+
+    @discord.ui.button(label="Claim Ticket", style=discord.ButtonStyle.green, emoji="✋", custom_id="ticket_claim")
+    async def claim(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = load_settings()
+        staff_role = interaction.guild.get_role(settings.get(str(interaction.guild.id), {}).get("staff_role", 0))
+        if staff_role not in interaction.user.roles and not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message("Only Staff can claim this ticket!", ephemeral=True)
+
+        button.disabled = True
+        button.label = f"Claimed by {interaction.user.name}"
+        await interaction.message.edit(view=self)
+
+        # DM to ticket owner
+        try:
+            user = await interaction.client.fetch_user(self.owner_id)
+            await user.send(embed=discord.Embed(
+                title="✅ Ticket Claimed - GHOSTMC",
+                description=f"Your ticket **{interaction.channel.name}** has been claimed by **{interaction.user.mention}**.\nThey will reply to you soon.",
+                color=0x00FF00
+            ))
+        except: pass
+        await interaction.response.send_message(f"{interaction.user.mention} claimed this ticket.", ephemeral=False)
+
+    @discord.ui.button(label="Close & Delete", style=discord.ButtonStyle.red, emoji="🗑️", custom_id="ticket_delete")
+    async def delete(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Ticket will be deleted in 5 seconds...", ephemeral=False)
+        # DM to ticket owner
+        try:
+            user = await interaction.client.fetch_user(self.owner_id)
+            await user.send(embed=discord.Embed(
+                title="🔒 Ticket Closed - GHOSTMC",
+                description=f"Your ticket **{interaction.channel.name}** has been closed by **{interaction.user.mention}**.\nIf you need more help, open a new ticket.",
+                color=0xFF0000
+            ))
+        except: pass
+        await asyncio.sleep(5)
+        await interaction.channel.delete()
+
+# --- Ticket Select Menu ---
+class TicketSelect(discord.ui.Select):
+    def __init__(self):
+        options = [
+            discord.SelectOption(label="BUY RANKS", description="Purchase a rank", emoji="💎"),
+            discord.SelectOption(label="STAFF APPLY", description="Apply for Staff", emoji="🛡️"),
+            discord.SelectOption(label="MEDIA APPLY", description="Apply for Media / Creator", emoji="🎥"),
+            discord.SelectOption(label="INVESTMENT", description="Invest in the server", emoji="💰"),
+            discord.SelectOption(label="REPORT PLAYER/STAFF", description="Report a Player or Staff", emoji="🚨"),
+        ]
+        super().__init__(placeholder="Select a category to open a ticket...", options=options, custom_id="ghost_ticket_select")
+
+    async def callback(self, interaction: discord.Interaction):
+        guild = interaction.guild
+        # 1 TICKET AT A TIME - CHECK
+        for ch in guild.text_channels:
+            if ch.name.startswith("ticket-") and str(interaction.user.id) in ch.topic if ch.topic else False:
+                return await interaction.response.send_message(f"You already have an open ticket: {ch.mention}\nPlease close it first to open a new one.", ephemeral=True)
+
+        settings = load_settings()
+        gid = str(guild.id)
+        category_id = settings.get(gid, {}).get("ticket_category", 0)
+        category = discord.utils.get(guild.categories, id=category_id) if category_id else None
+        staff_role_id = settings.get(gid, {}).get("staff_role", 0)
+        staff_role = guild.get_role(staff_role_id) if staff_role_id else None
+
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(read_messages=False),
+            interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
+        }
+        if staff_role:
+            overwrites[staff_role] = discord.PermissionOverwrite(read_messages=True, send_messages=True)
+
+        channel = await guild.create_text_channel(
+            name=f"ticket-{self.values[0].lower().replace(' ', '-').replace('/', '')}-{interaction.user.name}",
+            category=category, overwrites=overwrites, topic=str(interaction.user.id)
+        )
+
+        # Clean English Embed
+        embed = discord.Embed(
+            title=f"🎫 GHOSTMC | {self.values[0]}",
+            description=f"Hello {interaction.user.mention}, welcome to **GHOSTMC Support**.\n\n"
+                        f"**Category:** {self.values[0]}\n"
+                        f"**Status:** Waiting for Staff\n\n"
+                        f"Please describe your issue clearly and attach proof if needed.\nOur team will assist you shortly.",
+            color=0xFF0000
+        )
+        embed.set_image(url=IMAGE_URL)
+        embed.set_footer(text="GHOSTMC | Ticket System • Please be patient")
+        await channel.send(embed=embed, view=TicketButtons(interaction.user.id))
+        if staff_role:
+            await channel.send(f"{staff_role.mention} New ticket opened!")
+
+        # DM to creator
+        try:
+            await interaction.user.send(embed=discord.Embed(
+                title="🎫 Ticket Created - GHOSTMC",
+                description=f"Your ticket **{channel.name}** has been created successfully!\nCategory: **{self.values[0]}**\n\nClick here to open: {channel.mention}",
+                color=0x00FF00
+            ))
+        except: pass
+
+        await interaction.response.send_message(f"Your ticket has been created: {channel.mention}", ephemeral=True)
+
+class TicketView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(TicketSelect())
+
+@bot.tree.command(name="ticket", description="Send ticket panel")
+@commands.has_permissions(administrator=True)
+async def ticket(interaction: discord.Interaction, channel: discord.TextChannel):
+    embed = discord.Embed(
+        title="🎫 GHOSTMC | TICKET SYSTEM",
+        description="**Select a category below to open a private ticket.**\n\n"
+                    "**💎 1. BUY RANKS** - Purchase a rank\n"
+                    "**🛡️ 2. STAFF APPLY** - Apply for Staff\n"
+                    "**🎥 3. MEDIA APPLY** - Apply for Media / Creator\n"
+                    "**💰 4. INVESTMENT** - Invest in the server\n"
+                    "**🚨 5. REPORT PLAYER/STAFF** - Report a Player or Staff\n\n"
+                    "*Please be clear and provide proof when opening a ticket.*",
+        color=0xFF0000
+    )
+    embed.set_image(url=IMAGE_URL)
+    embed.set_footer(text="GHOSTMC | Support Team will reply soon")
+    await channel.send(embed=embed, view=TicketView())
+    await interaction.response.send_message(f"Ticket panel sent to {channel.mention}", ephemeral=True)
+# ---------------- TICKET SYSTEM END ----------------
+
 bot.run(TOKEN)
