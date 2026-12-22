@@ -500,16 +500,142 @@ async def clear(interaction: discord.Interaction, amount: int = 10):
     await interaction.channel.purge(limit=amount)
     await interaction.followup.send(f"🧹 {amount} messages delete kar diye!", ephemeral=True)
 
-# --- ANTI MESSAGE ---
+# ============ 318 SE NEECHE - BINA IMPORT WALA ============
+# --- CONFIG ---
+OWNER_IDS = [123456789012345678]
+MOD_ROLE_IDS = [123456789012345678]
+LEVEL_CHANNEL_ID = 0
+BAD_WORDS = ["bc", "mc", "bkl", "madarchod", "behenchod", "chutiya", "gandu", "laude", "randi"]
+ANTI_GALI = True
+ANTI_LINK = True
+LEVEL_FILE = "levels.json"
+LEVEL_CHANNEL = {}
+
+def is_mod(member):
+    if member.id in OWNER_IDS:
+        return True
+    for r in getattr(member, "roles", []):
+        if r.id in MOD_ROLE_IDS:
+            return True
+    return False
+
+# --- LEVEL SYSTEM ---
+def load_levels():
+    if os.path.exists(LEVEL_FILE):
+        with open(LEVEL_FILE, "r") as f:
+            return json.load(f)
+    return {}
+
+def save_levels(d):
+    with open(LEVEL_FILE, "w") as f:
+        json.dump(d, f)
+
+def get_level(xp):
+    level = 1
+    need = 100
+    while xp >= need:
+        xp = xp - need
+        level = level + 1
+        need = need + 100
+    return level, need - xp
+
+def make_level_card(member, level):
+    W = 900
+    H = 300
+    img = Image.new("RGB", (W, H), (30, 10, 10))
+    draw = ImageDraw.Draw(img, "RGBA")
+    for i in range(60):
+        draw.ellipse([-100 - i * 5, -100 - i * 5, W + 100 + i * 5, H + 100 + i * 5], outline=(180, 30, 30, 20))
+    try:
+        avatar_bytes = urllib.request.urlopen(str(member.display_avatar.url)).read()
+        avatar = Image.open(io.BytesIO(avatar_bytes)).convert("RGB").resize((180, 180))
+    except:
+        avatar = Image.new("RGB", (180, 180), (100, 100, 100))
+    mask = Image.new("L", (180, 180), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 180, 180), fill=255)
+    img.paste(avatar, (50, 60), mask)
+    draw.ellipse((50, 60, 230, 240), outline=(255, 255, 255), width=5)
+    try:
+        f_small = ImageFont.truetype("arial.ttf", 30)
+        f_big = ImageFont.truetype("arialbd.ttf", 70)
+        f_name = ImageFont.truetype("arial.ttf", 32)
+    except:
+        f_small = ImageFont.load_default()
+        f_big = ImageFont.load_default()
+        f_name = ImageFont.load_default()
+    draw.text((280, 60), "LEVEL UP", font=f_small, fill=(255, 200, 200))
+    draw.text((280, 100), f"Level {level}", font=f_big, fill=(255, 255, 255))
+    draw.text((280, 200), str(member.display_name)[:20], font=f_name, fill=(255, 255, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+@bot.tree.command(name="setlevelchannel", description="Level Up channel set karo")
+async def setlevelchannel(interaction: discord.Interaction, channel: discord.TextChannel):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Only Mod!", ephemeral=True)
+    LEVEL_CHANNEL[str(interaction.guild_id)] = channel.id
+    await interaction.response.send_message(f"✅ Level Up ab {channel.mention} me jayega!", ephemeral=True)
+
+@bot.tree.command(name="rank", description="Apna level dekho")
+async def rank(interaction: discord.Interaction, member: discord.Member = None):
+    member = member or interaction.user
+    data = load_levels()
+    key = f"{interaction.guild_id}_{member.id}"
+    xp = data.get(key, 0)
+    level, to_next = get_level(xp)
+    await interaction.response.send_message(f"🏆 **{member.display_name}** - Level **{level}** | XP: **{xp}** | Next: **{to_next} XP**")
+
+# --- MODERATION ---
+@bot.tree.command(name="kick", description="Kick karo - Only Mod")
+async def kick(interaction: discord.Interaction, member: discord.Member, reason: str = "No reason"):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Tu Mod nahi hai!", ephemeral=True)
+    await member.kick(reason=reason)
+    await interaction.response.send_message(f"👢 {member.mention} ko kick kar diya!")
+
+@bot.tree.command(name="ban", description="Ban karo - Only Mod")
+async def ban(interaction: discord.Interaction, member: discord.Member, reason: str = "No reason"):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Tu Mod nahi hai!", ephemeral=True)
+    await member.ban(reason=reason)
+    await interaction.response.send_message(f"🔨 {member.mention} ko ban kar diya!")
+
+@bot.tree.command(name="timeout", description="Timeout do - Only Mod")
+async def timeout(interaction: discord.Interaction, member: discord.Member, minutes: int = 10):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Tu Mod nahi hai!", ephemeral=True)
+    await member.timeout(discord.utils.utcnow() + datetime.timedelta(minutes=minutes))
+    await interaction.response.send_message(f"⏰ {member.mention} ko {minutes} min timeout!")
+
+@bot.tree.command(name="untimeout", description="Timeout hatao - Only Mod")
+async def untimeout(interaction: discord.Interaction, member: discord.Member):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Tu Mod nahi hai!", ephemeral=True)
+    await member.timeout(None)
+    await interaction.response.send_message(f"✅ {member.mention} ka timeout hata diya!")
+
+@bot.tree.command(name="clear", description="Messages delete - Only Mod")
+async def clear(interaction: discord.Interaction, amount: int = 10):
+    if not is_mod(interaction.user):
+        return await interaction.response.send_message("❌ Tu Mod nahi hai!", ephemeral=True)
+    await interaction.response.defer(ephemeral=True)
+    await interaction.channel.purge(limit=amount)
+    await interaction.followup.send(f"🧹 {amount} messages delete!", ephemeral=True)
+
 @bot.tree.command(name="antimessage", description="Anti Gali ON/OFF karo")
 async def antimessage(interaction: discord.Interaction, mode: str):
     global ANTI_GALI
     if not is_mod(interaction.user):
         return await interaction.response.send_message("❌ Only Mod!", ephemeral=True)
-    ANTI_GALI = True if mode.lower() == "on" else False
+    if mode.lower() == "on":
+        ANTI_GALI = True
+    else:
+        ANTI_GALI = False
     await interaction.response.send_message(f"🛡️ Anti-Gali ab **{mode.upper()}** hai!")
 
-# --- GIVEAWAY + REROLL ---
+# --- GIVEAWAY ---
 @bot.tree.command(name="giveaway", description="Giveaway start karo")
 async def giveaway(interaction: discord.Interaction, prize: str, winners: int = 1, minutes: int = 1):
     if not is_mod(interaction.user):
@@ -524,7 +650,8 @@ async def giveaway(interaction: discord.Interaction, prize: str, winners: int = 
     for r in msg.reactions:
         if str(r.emoji) == "🎉":
             async for u in r.users():
-                if not u.bot: users.append(u)
+                if not u.bot:
+                    users.append(u)
     if not users:
         return await interaction.channel.send("Koi winner nahi 😪")
     chosen = random.sample(users, min(winners, len(users)))
@@ -542,7 +669,8 @@ async def reroll(interaction: discord.Interaction, message_id: str):
     for r in msg.reactions:
         if str(r.emoji) == "🎉":
             async for u in r.users():
-                if not u.bot: users.append(u)
+                if not u.bot:
+                    users.append(u)
     if not users:
         return await interaction.response.send_message("Koi user nahi mila!", ephemeral=True)
     winner = random.choice(users)
@@ -553,12 +681,55 @@ async def reroll(interaction: discord.Interaction, message_id: str):
 async def on_guild_channel_delete(channel):
     try:
         async for entry in channel.guild.audit_logs(limit=1, action=discord.AuditLogAction.channel_delete):
-            if entry.user.bot or is_mod(entry.user): return
+            if entry.user.bot or is_mod(entry.user):
+                return
             try:
                 await entry.user.ban(reason="Anti-Nuke: Channel Delete")
                 if channel.guild.system_channel:
                     await channel.guild.system_channel.send(f"🛡️ Anti-Nuke: {entry.user.mention} ne channel delete kiya, ban kar diya!")
-            except: pass
-    except: pass
-    
+            except:
+                pass
+    except:
+        pass
+
+# --- ON MESSAGE - ANTI + LEVEL ---
+@bot.event
+async def on_message(message):
+    if message.author.bot or not message.guild:
+        return
+    if ANTI_LINK and not is_mod(message.author):
+        if "discord.gg/" in message.content or "discord.com/invite/" in message.content:
+            await message.delete()
+            await message.channel.send(f"{message.author.mention} ❌ DC Link bhejna mana hai!", delete_after=5)
+            return
+    if ANTI_GALI and not is_mod(message.author):
+        for w in BAD_WORDS:
+            if w in message.content.lower():
+                await message.delete()
+                try:
+                    await message.author.timeout(discord.utils.utcnow() + datetime.timedelta(minutes=10), reason="Gali di")
+                except:
+                    pass
+                await message.channel.send(f"{message.author.mention} 🤬 Gali mat de! 10 min timeout!", delete_after=10)
+                return
+    data = load_levels()
+    key = f"{message.guild.id}_{message.author.id}"
+    old_xp = data.get(key, 0)
+    old_level, _ = get_level(old_xp)
+    new_xp = old_xp + random.randint(5, 15)
+    data[key] = new_xp
+    save_levels(data)
+    new_level, to_next = get_level(new_xp)
+    if new_level > old_level:
+        ch_id = LEVEL_CHANNEL.get(str(message.guild.id)) or LEVEL_CHANNEL_ID
+        if ch_id:
+            ch = message.guild.get_channel(int(ch_id))
+            if ch:
+                card = make_level_card(message.author, new_level)
+                file = discord.File(card, filename="level.png")
+                embed = discord.Embed(title=f"Level {new_level}!", description=f"Keep going, {message.author.mention}.\n{to_next} XP to the next level", color=0xFF0000)
+                embed.set_image(url="attachment://level.png")
+                await ch.send(embed=embed, file=file)
+    await bot.process_commands(message)
+
 bot.run(TOKEN)
