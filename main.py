@@ -399,7 +399,8 @@ async def rank(interaction: discord.Interaction, member: discord.Member = None):
 
 @bot.event
 async def on_message(message):
-    if message.author.bot or not message.guild:
+        if message.author.bot or not message.guild: return
+            
             # ANTI LINK
     if ANTI_LINK and not is_mod(message.author):
         if "discord.gg/" in message.content or "discord.com/invite/" in message.content:
