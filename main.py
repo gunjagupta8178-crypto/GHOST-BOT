@@ -4,6 +4,8 @@ from discord.ext import commands
 from discord import app_commands
 import os, json, asyncio
 from dotenv import load_dotenv
+import json, random, io, os
+from PIL import Image, ImageDraw, ImageFont
 
 load_dotenv()
 TOKEN = os.getenv("TOKEN")
@@ -313,4 +315,121 @@ async def ticket(interaction: discord.Interaction, channel: discord.TextChannel)
     await interaction.response.send_message(f"Ticket panel sent to {channel.mention}", ephemeral=True)
 # ---------------- TICKET SYSTEM END ----------------
 
+# ============ LEVEL SYSTEM ============
+LEVEL_FILE = "levels.json"
+LEVEL_CHANNEL = {}  # guild_id : channel_id
+
+def load_levels():
+    if os.path.exists(LEVEL_FILE):
+        with open(LEVEL_FILE, "r") as f:
+            return json.load(f)
+    return {}
+
+def save_levels(data):
+    with open(LEVEL_FILE, "w") as f:
+        json.dump(data, f)
+
+def get_level(xp):
+    # Har level ke liye 100 XP zyada chahiye
+    level = 1
+    need = 100
+    while xp >= need:
+        xp -= need
+        level += 1
+        need += 100
+    return level, need - xp
+
+def make_level_card(member, level):
+    # 900x300 wali image, jaisi screenshot me hai
+    W, H = 900, 300
+    img = Image.new("RGB", (W, H), (30, 10, 10))
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Red glow background
+    for i in range(60):
+        draw.ellipse([-100-i*5, -100-i*5, W+100+i*5, H+100+i*5], outline=(180, 30, 30, 20))
+
+    # Avatar circle
+    try:
+        import urllib.request
+        avatar_bytes = urllib.request.urlopen(str(member.display_avatar.url)).read()
+        avatar = Image.open(io.BytesIO(avatar_bytes)).convert("RGB").resize((180, 180))
+    except:
+        avatar = Image.new("RGB", (180, 180), (100, 100, 100))
+
+    mask = Image.new("L", (180, 180), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 180, 180), fill=255)
+    img.paste(avatar, (50, 60), mask)
+    draw.ellipse((50, 60, 230, 240), outline=(255, 255, 255), width=5)
+
+    # Text
+    try:
+        font_small = ImageFont.truetype("arial.ttf", 30)
+        font_big = ImageFont.truetype("arialbd.ttf", 70)
+        font_name = ImageFont.truetype("arial.ttf", 32)
+    except:
+        font_small = ImageFont.load_default()
+        font_big = ImageFont.load_default()
+        font_name = ImageFont.load_default()
+
+    draw.text((280, 60), "LEVEL UP", font=font_small, fill=(255, 200, 200))
+    draw.text((280, 100), f"Level {level}", font=font_big, fill=(255, 255, 255))
+    draw.text((280, 200), str(member.display_name)[:20], font=font_name, fill=(255, 255, 255))
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+@bot.tree.command(name="setlevelchannel", description="Level up message kis channel me jayega, ye set karo")
+async def setlevelchannel(interaction: discord.Interaction, channel: discord.TextChannel):
+    if not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message("Only Admin!", ephemeral=True)
+    LEVEL_CHANNEL[str(interaction.guild_id)] = channel.id
+    await interaction.response.send_message(f"✅ Level Up message ab {channel.mention} me jayega!", ephemeral=True)
+
+@bot.tree.command(name="rank", description="Apna level dekho")
+async def rank(interaction: discord.Interaction, member: discord.Member = None):
+    member = member or interaction.user
+    data = load_levels()
+    key = f"{interaction.guild_id}_{member.id}"
+    xp = data.get(key, 0)
+    level, to_next = get_level(xp)
+    await interaction.response.send_message(f"🏆 **{member.display_name}** - Level **{level}** | XP: **{xp}** | Next level me **{to_next} XP** baki hai")
+
+@bot.event
+async def on_message(message):
+    if message.author.bot or not message.guild:
+        return
+
+    # XP dena - har message pe 5-15 XP
+    data = load_levels()
+    key = f"{message.guild.id}_{message.author.id}"
+    old_xp = data.get(key, 0)
+    old_level, _ = get_level(old_xp)
+
+    new_xp = old_xp + random.randint(5, 15)
+    data[key] = new_xp
+    save_levels(data)
+
+    new_level, to_next = get_level(new_xp)
+
+    # Agar level up hua to sirf set wale channel me bhejo
+    if new_level > old_level:
+        ch_id = LEVEL_CHANNEL.get(str(message.guild.id))
+        if ch_id:
+            ch = message.guild.get_channel(ch_id)
+            if ch:
+                card = make_level_card(message.author, new_level)
+                file = discord.File(card, filename="level.png")
+                embed = discord.Embed(
+                    title=f"Level {new_level}!",
+                    description=f"Keep going, {message.author.mention}.\n{to_next} XP to the next level",
+                    color=0xFF0000
+                )
+                embed.set_image(url="attachment://level.png")
+                await ch.send(embed=embed, file=file)
+
+    await bot.process_commands(message)
+    
 bot.run(TOKEN)
